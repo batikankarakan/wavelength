@@ -31,7 +31,7 @@
   <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-6 pb-20 pt-8 lg:grid-cols-[1.25fr_1fr]">
     <div>
       <div class="mb-8 flex flex-wrap gap-3">
-        <span class="sticker bg-flame text-paper">● Live · @Fmt.Count(Model.Listeners) listening</span>
+        <span class="sticker bg-flame text-paper">● @Fmt.Count(Model.Listeners) active @(Model.Listeners == 1 ? "account" : "accounts")</span>
         <span class="sticker bg-volt">Free forever*</span>
       </div>
       <h1 data-hop class="display text-[clamp(4.5rem,13vw,11.5rem)]">
@@ -71,7 +71,7 @@
         </div>
         <div class="mt-4 h-10"><div class="flex h-full items-end gap-1.5">@for (var n = 1; n <= 26; n++) { <i class="bar" style="animation-delay:@((-((n * 137) % 100) / 80.0).ToString(inv))s;animation-duration:@((0.8 + ((n * 53) % 70) / 100.0).ToString(inv))s"></i> }</div></div>
       </div>
-      <span class="sticker absolute -bottom-4 -right-3 z-10 bg-mint">♥ @Fmt.Count(Model.SavesToday) saves this week</span>
+      <span class="sticker absolute -bottom-4 -right-3 z-10 bg-mint">♥ @Fmt.Count(Model.SavesToday) @(Model.SavesToday == 1 ? "save" : "saves") this week</span>
     </div>
     }
   </div>
@@ -169,7 +169,7 @@
 <!-- STATS (live numbers from the database) -->
 <section class="border-y-2 border-ink bg-ink text-paper">
   <div class="mx-auto grid max-w-7xl gap-10 px-6 py-20 text-center sm:grid-cols-2 lg:grid-cols-4">
-    <div data-reveal><p class="display text-8xl text-volt md:text-9xl" data-count="@Model.Listeners">@Model.Listeners</p><p class="mt-3 font-mono text-sm uppercase tracking-widest">Active listeners</p></div>
+    <div data-reveal><p class="display text-8xl text-volt md:text-9xl" data-count="@Model.Listeners">@Model.Listeners</p><p class="mt-3 font-mono text-sm uppercase tracking-widest">Active accounts</p></div>
     <div data-reveal="80"><p class="display text-8xl text-volt md:text-9xl" data-count="@Model.Tracks">@Model.Tracks</p><p class="mt-3 font-mono text-sm uppercase tracking-widest">Tracks shared</p></div>
     <div data-reveal="160">
       @if (Model.Plays >= 10000) { <p class="display text-8xl text-volt md:text-9xl" data-count="@(Model.Plays / 1000)" data-suffix="K">@Fmt.Count(Model.Plays)</p> }

@@ -36,7 +36,7 @@
                 <span class="eyebrow">/ Last 30 days</span>
                 <h2 data-hop class="display mt-2 text-5xl md:text-6xl">Plays per day</h2>
             </div>
-            <p class="font-mono text-sm">Best day: <b>@best.Day.ToString("d MMM", inv)</b> · @best.Count plays</p>
+            <p class="font-mono text-sm">Best day: <b>@best.Day.ToString("d MMM", inv)</b> · @AdminUi.Plural(best.Count, "play")</p>
         </div>
         <div class="mt-8 flex h-64 items-end gap-[3px] border-b-2 border-l-2 border-ink pl-1 md:gap-1.5" role="img" aria-label="Bar chart of plays per day over the last 30 days">
             @for (var i = 0; i < Model.Daily.Count; i++)

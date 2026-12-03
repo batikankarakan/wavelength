@@ -53,7 +53,7 @@ public class AccessTests : IClassFixture<WavelengthFactory>
     {
         var page = await _app.NewSession().Get(url);
         Assert.Equal(HttpStatusCode.NotFound, page.Status);
-        Assert.Contains("Track not found", page.Text);
+        Assert.Equal("Page not found.", page.Doc.QuerySelector("main h1")?.TextContent.Trim());
     }
 
     public static TheoryData<string> ListenerPages => new() { "/library", "/library/playlists", "/playlists/new", "/history", "/following", "/notifications", "/settings" };

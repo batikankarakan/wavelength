@@ -9,7 +9,7 @@
             <span class="eyebrow">/ Pending · oldest first</span>
             <h2 class="display mt-2 text-5xl md:text-6xl">@Model.Pending.Count waiting<span class="text-flame">.</span></h2>
         </div>
-        <p class="font-mono text-xs">@Model.RejectedCount rejected tracks are back with their artists.</p>
+        <p class="font-mono text-xs">@Model.RejectedCount rejected @(Model.RejectedCount == 1 ? "track is back with its artist." : "tracks are back with their artists.")</p>
     </div>
 
     @if (!Model.Pending.Any())

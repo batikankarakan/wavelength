@@ -42,7 +42,7 @@
                     <span class="flex h-14 w-14 shrink-0 items-center justify-center border-2 border-ink bg-volt text-2xl shadow-brut-sm">♪</span>
                     <span class="min-w-0">
                         <span class="display block truncate text-2xl">{{ name || (hasCurrent ? 'Keep current audio' : 'Choose an audio file') }}</span>
-                        <span class="block font-mono text-xs">MP3, WAV, OGG or M4A · up to 20 MB</span>
+                        <span class="block font-mono text-xs">MP3, WAV, OGG or M4A · up to 35 MB</span>
                     </span>
                 </label>
                 <input id="Form_Audio" name="Form.Audio" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/*" class="sr-only" v-on:change="pick">
@@ -175,7 +175,7 @@
                 const file = e.target.files[0];
                 this.err = ''; this.name = file ? file.name : '';
                 if (!file) { this.dur = this.$props.duration || 0; return; }
-                if (file.size > 20 * 1024 * 1024) { this.err = 'Audio file must be 20 MB or smaller.'; }
+                if (file.size > 35 * 1024 * 1024) { this.err = 'Audio file must be 35 MB or smaller.'; }
                 this.reading = true;
                 const url = URL.createObjectURL(file);
                 const a = new Audio();

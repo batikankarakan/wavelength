@@ -13,15 +13,18 @@ brutalist design as the Task 1 landing page.
 
 > **Changing the code?** Read [AGENTS.md](AGENTS.md) first: build/test commands, the MVC 5 / C# 7.3 rules and the design conventions (coding agents read it automatically).
 
-## Run it (Windows, Visual Studio 2019/2022)
+## Run the submission (Windows, Visual Studio 2022)
 
-1. Open `Wavelength.sln`.
-2. Press **F5**. NuGet restores the packages, IIS Express starts on http://localhost:5281.
-3. The first request creates the LocalDB database `App_Data\Wavelength.mdf` with the 19 tables and fills it
-   with demo data (takes a few seconds). If the model changes, the database is re-created automatically.
+1. Extract the entire RAR to a writable folder and open `Wavelength.sln`.
+2. Restore NuGet packages. Select `Wavelength.Web` as the startup project and press **F5**.
+3. Open http://localhost:5281. The first request creates and seeds the 19 application tables in
+   SQL Server LocalDB (`Wavelength.Web/App_Data/Wavelength.mdf`). The archive includes the source,
+   reference SQL schema, and seed logic. It uses a fresh database when first run.
 
-Requirements: Visual Studio with the "ASP.NET and web development" workload (includes .NET Framework 4.8,
-IIS Express and SQL Server Express LocalDB).
+Requirements: Visual Studio 2022 with **ASP.NET and web development**, the .NET Framework 4.8 targeting
+pack, IIS Express and SQL Server Express LocalDB. The included test project uses the .NET 8 SDK.
+The first NuGet restore needs access to the package source if the packages are not cached.
+Images, fonts, styles, scripts and demo audio are included for local runtime use.
 
 ### Without Windows (macOS / Linux, Docker Desktop or OrbStack)
 
@@ -52,7 +55,7 @@ There is no mail server: the "forgot password" page shows the reset link directl
 |---|---|---|
 | 1 | ASP.NET MVC 5 Web Application (full code) | `Wavelength.Web/Wavelength.Web.csproj` (MVC 5 project type, packages.config, Web.config, Global.asax, App_Start) |
 | 2 | Images, CSS and JavaScript in the project | `Content/` (site.css, fonts, img), `Scripts/` (jQuery, validation, unobtrusive AJAX, Vue, site.js, player.js), `media/` (covers, demo audio). No CDN, works offline. |
-| 3 | Controllers, models and views run without errors | 18 controllers, models in `Models/` + `Data/`, 61 views; checked by the test suite (below) |
+| 3 | Controllers, models and views run without errors | 18 controllers, models in `Models/` + `Data/`, 62 views; checked by the test suite (below) |
 | 4 | Tables in a local SQL Server database | LocalDB `App_Data\Wavelength.mdf`, created by EF6 (`Data/AppDbContext.cs`); DDL in `Database/wavelength-schema.sql` |
 | 5 | Tables filled with test data | `Data/WavelengthInitializer.cs`: 19 users, 8 artists, 23 tracks, albums, playlists, 30 days of listening history, comments, reports, messages… |
 | 6 | Layout | `Views/Shared/_Layout.cshtml` (+ nav child action `PartialsController.Nav`, `_Footer`) |
@@ -88,16 +91,27 @@ There is no mail server: the "forgot password" page shows the reset link directl
 
 ## Tests
 
-`tests/Wavelength.Tests` holds ~250 black-box tests (xUnit, .NET 8). Each test class starts the MVC 5 app in a
-Docker container with its own fresh, seeded SQL Server database and drives it over HTTP like a browser
-(forms with antiforgery tokens, cookies, uploads, the JSON API), then checks the database. They cover every page,
+`tests/Wavelength.Tests` contains black-box tests (xUnit, .NET 8). On Windows, each test class starts the MVC 5 app
+in IIS Express with its own fresh, seeded LocalDB database; Docker is not required. On macOS/Linux, it starts
+the app in a Docker container with a separate seeded SQL Server database. The tests drive it over HTTP like a browser
+(forms with antiforgery tokens, cookies, uploads, the JSON API), then check the database. They cover every page,
 the role matrix, the play sequence, the upload → review → publish/reject workflow, the track state machine,
 moderation, administration and account deletion.
+
+Windows, after building `Wavelength.sln`:
+
+```powershell
+dotnet test tests/Wavelength.Tests
+```
+
+macOS/Linux, with Docker available:
 
 ```bash
 docker compose up -d sql
 dotnet test tests/Wavelength.Tests
 ```
+
+Set `WAVELENGTH_TEST_HOST` to `iisexpress` or `docker` to override the default host.
 
 `tools/check.sh` compiles the C# code **and all Razor views** for .NET Framework 4.8 / C# 7.3 on any OS
 (`tools/razor-gen` turns the views into C# the same way ASP.NET does at runtime).
@@ -128,6 +142,6 @@ tools/                          compile check for macOS/Linux (check.sh, razor-g
 
 - Passwords are hashed with ASP.NET Identity's `PasswordHasher` (PBKDF2); plain passwords are never stored.
 - Every POST needs an antiforgery token (`@Html.AntiForgeryToken()` in forms, `X-CSRF-TOKEN` header for AJAX), enforced by a global filter.
-- Uploads are checked by extension, MIME type and size (audio ≤ 20 MB, images ≤ 4 MB) and stored under random names.
+- Uploads are checked by extension, MIME type and size (audio ≤ 35 MB, images ≤ 4 MB) and stored under random names.
 - Razor encodes all output; user data reaches Vue widgets only as JSON props, never as templates.
 - Banned users are signed out on their next request; password reset links are signed, expire after one hour and stop working once the password changes.

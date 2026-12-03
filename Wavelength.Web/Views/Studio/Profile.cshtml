@@ -47,7 +47,7 @@
                 <div class="-mt-10 px-6 pb-6">
                     @Html.Avatar(Model.AvatarUrl, f.StageName, "h-20 w-20 text-4xl relative bg-paper")
                     <p class="display mt-3 text-4xl">@Model.Header.StageName@(Model.Header.Verified ? " ✓" : "")</p>
-                    <p class="font-mono text-xs uppercase">@(Model.Form.Country ?? "Somewhere on earth") · @Fmt.Count(Model.Followers) followers</p>
+                    <p class="font-mono text-xs uppercase">@(Model.Form.Country ?? "Somewhere on earth") · @Fmt.Count(Model.Followers) @(Model.Followers == 1 ? "follower" : "followers")</p>
                     <a href="/artists/@Model.Header.ArtistId" class="btn-paper btn-sm mt-5 w-full">View public page ↗</a>
                 </div>
             </div>

@@ -96,9 +96,18 @@ namespace Wavelength.Web.Controllers
                 var aq = ActiveArtists;
                 if (term != "") aq = aq.Where(a => a.StageName.Contains(term) || (a.Country != null && a.Country.Contains(term)));
                 if (slug != null) aq = aq.Where(a => a.Tracks.Any(t => t.Status == TrackStatus.Published && t.TrackGenres.Any(g => g.Genre.Slug == slug)));
-                var items = aq.ToItems();
-                items = vm.Sort == "az" ? items.OrderBy(a => a.StageName) : items.OrderByDescending(a => a.Plays);
-                vm.Artists = items.Take(take(4)).ToList();
+                if (vm.Sort == "new")
+                {
+                    vm.Artists = aq.OrderByDescending(a => a.User.CreatedAt).ThenByDescending(a => a.Id)
+                        .Take(take(4)).ToItems().ToList();
+                }
+                else
+                {
+                    var items = aq.ToItems();
+                    items = vm.Sort == "az" ? items.OrderBy(a => a.StageName).ThenBy(a => a.Id)
+                        : items.OrderByDescending(a => a.Plays).ThenByDescending(a => a.Id);
+                    vm.Artists = items.Take(take(4)).ToList();
+                }
             }
             if (all || vm.Type == "albums")
             {

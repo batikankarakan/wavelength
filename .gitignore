@@ -3,10 +3,10 @@ bin/
 obj/
 .vs/
 *.user
-uploads/*
-!uploads/.gitkeep
-App_Data/*.mdf
-App_Data/*.ldf
+/Wavelength.Web/uploads/*
+!/Wavelength.Web/uploads/.gitkeep
+/Wavelength.Web/App_Data/*
+!/Wavelength.Web/App_Data/.gitkeep
 node_modules/
 .DS_Store
 tools/compile-check/views-*/

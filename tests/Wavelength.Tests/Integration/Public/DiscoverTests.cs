@@ -80,6 +80,58 @@ public class DiscoverTests : IClassFixture<WavelengthFactory>
     }
 
     [Fact]
+    public async Task Artist_search_newest_uses_registration_date_instead_of_popularity()
+    {
+        var joined = DateTime.UtcNow.AddDays(-1);
+        var artists = await _app.Db(async db =>
+        {
+            ArtistProfile Artist(string username, string name, DateTime created) => new()
+            {
+                StageName = name,
+                User = new User { Username = username, Email = username + "@example.com", DisplayName = name,
+                    PasswordHash = "not-used-for-login", Role = Roles.Artist, IsActive = true, CreatedAt = created },
+            };
+            var oldest = Artist("sort_old", "SortProbe A", joined.AddDays(-30));
+            var recent = Artist("sort_recent", "SortProbe Z", joined);
+            var tied = Artist("sort_tied", "SortProbe M", joined);
+            db.ArtistProfiles.AddRange(oldest, recent, tied);
+            db.Tracks.Add(new Track { Artist = oldest, Title = "Popularity control", AudioUrl = "/media/control.mp3",
+                DurationSec = 60, Status = TrackStatus.Published, PlaysCount = 9000 });
+            await db.SaveChangesAsync();
+            return new[] { oldest, recent, tied };
+        });
+        async Task<int[]> ArtistIds(string sort)
+        {
+            var page = await _app.NewSession().Get("/search?type=artists&q=SortProbe&sort=" + sort);
+            Assert.Equal(HttpStatusCode.OK, page.Status);
+            return page.Doc.QuerySelectorAll("a[href^='/artists/']")
+                .Select(a => int.Parse(a.GetAttribute("href")!.Split('/').Last())).ToArray();
+        }
+        var newest = artists.Skip(1).OrderByDescending(a => a.Id).Select(a => a.Id).Append(artists[0].Id).ToArray();
+        Assert.Equal(newest, await ArtistIds("new"));
+        Assert.Equal(artists.OrderBy(a => a.StageName).Select(a => a.Id).ToArray(), await ArtistIds("az"));
+        Assert.Equal(artists[0].Id, (await ArtistIds("popular"))[0]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(81)]
+    public async Task Contact_name_length_error_explains_the_supported_range(int length)
+    {
+        var s = _app.NewSession();
+        await s.Get("/contact");
+        var before = await _app.Db(db => db.ContactMessages.CountAsync());
+        var page = await s.Post("/contact", new Dictionary<string, string>
+        {
+            ["Name"] = new string('N', length), ["Email"] = "length@example.com", ["Topic"] = "general",
+            ["Message"] = "A valid contact message.",
+        });
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Contains("Name must be 2-80 characters.", page.Text);
+        Assert.Equal(before, await _app.Db(db => db.ContactMessages.CountAsync()));
+    }
+
+    [Fact]
     public async Task Genre_page_lists_only_that_genre_and_paginates()
     {
         var page = await _app.NewSession().Get("/genres/rock");

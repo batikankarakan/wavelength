@@ -48,7 +48,7 @@
               <a href="/tracks/@t.Id" class="display block truncate text-2xl hover:underline md:text-3xl">@t.Title</a>
               <a href="/artists/@t.ArtistId" class="block truncate font-mono text-sm hover:underline">@t.Artist</a>
             </span>
-            <span class="relative hidden text-right font-mono text-sm md:block"><b>@row.Plays</b> plays<br><span class="text-ink/60">@(row.PrevRank == null ? "new entry" : "last week #" + row.PrevRank)</span></span>
+            <span class="relative hidden text-right font-mono text-sm md:block"><b>@row.Plays</b> @(row.Plays == 1 ? "play" : "plays")<br><span class="text-ink/60">@(row.PrevRank == null ? "new entry" : "last week #" + row.PrevRank)</span></span>
             <button type="button" data-like="@t.Id" aria-pressed="@(t.Liked ? "true" : "false")" class="relative flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink font-mono text-lg @(t.Liked ? "bg-flame text-paper" : "bg-paper")" aria-label="Like @t.Title">♥</button>
           </div>
         }
@@ -68,7 +68,7 @@
               @Html.Avatar(a.AvatarUrl, a.StageName, "h-12 w-12 text-xl rounded-full")
               <span class="min-w-0 flex-1">
                 <span class="display block truncate text-2xl">@a.StageName@(a.Verified ? " ✓" : "")</span>
-                <span class="font-mono text-xs">@row.Plays plays · @row.Listeners listeners</span>
+                <span class="font-mono text-xs">@row.Plays @(row.Plays == 1 ? "play" : "plays") · @row.Listeners @(row.Listeners == 1 ? "listener" : "listeners")</span>
               </span>
               @Html.Partial("_PubMove", row)
             </a>

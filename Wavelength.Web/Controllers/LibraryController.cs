@@ -111,7 +111,7 @@ namespace Wavelength.Web.Controllers
         public ActionResult ClearHistory()
         {
             var n = Db.Database.ExecuteSqlCommand("DELETE FROM listening_history WHERE user_id = @p0", Me);
-            Flash(n == 0 ? "Your history was already empty." : "Cleared " + n + " plays from your history.");
+            Flash(n == 0 ? "Your history was already empty." : "Cleared " + n + (n == 1 ? " play" : " plays") + " from your history.");
             return Redirect("/history");
         }
 
@@ -211,7 +211,7 @@ namespace Wavelength.Web.Controllers
         public ActionResult ReadAll()
         {
             var n = Db.Database.ExecuteSqlCommand("UPDATE notifications SET is_read = 1 WHERE user_id = @p0 AND is_read = 0", Me);
-            Flash(n == 0 ? "Nothing new to mark." : "Marked " + n + " notifications as read.");
+            Flash(n == 0 ? "Nothing new to mark." : "Marked " + n + (n == 1 ? " notification" : " notifications") + " as read.");
             return Redirect("/notifications");
         }
     }

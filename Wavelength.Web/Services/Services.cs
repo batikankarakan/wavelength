@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Entity;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
@@ -133,9 +134,51 @@ namespace Wavelength.Web.Services
 
         public void Add(int userId, string type, object payload, bool isRead = false)
         {
-            var json = JsonConvert.SerializeObject(payload);
-            if (json.Length > 500) json = json.Substring(0, 500);
+            var json = SerializePayload(payload);
             _db.Notifications.Add(new Notification { UserId = userId, Type = type, Payload = json, IsRead = isRead });
+        }
+
+        private static string SerializePayload(object payload)
+        {
+            const int limit = 500;
+            var data = JObject.FromObject(payload ?? new { });
+            var json = data.ToString(Formatting.None);
+            // Keep valid JSON and numeric link IDs. Shorten copied names/titles before rejection
+            // reasons, and mark excerpts visibly instead of cutting the serialized JSON in half.
+            var fields = data.Properties().Where(p => p.Value.Type == JTokenType.String)
+                .OrderBy(p => p.Name == "reason" ? 1 : 0)
+                .ThenByDescending(p => ((string)p.Value).Length).ToList();
+            foreach (var field in fields)
+            {
+                if (json.Length <= limit) break;
+                var value = (string)field.Value;
+                if (value.Length == 0) continue;
+                var offsets = StringInfo.ParseCombiningCharacters(value);
+                field.Value = "…";
+                json = data.ToString(Formatting.None);
+                if (json.Length > limit) continue;
+
+                var best = "…";
+                var low = 0;
+                var high = offsets.Length - 1;
+                while (low <= high)
+                {
+                    var mid = low + (high - low) / 2;
+                    var candidate = value.Substring(0, offsets[mid]) + "…";
+                    field.Value = candidate;
+                    if (data.ToString(Formatting.None).Length <= limit)
+                    {
+                        best = candidate;
+                        low = mid + 1;
+                    }
+                    else high = mid - 1;
+                }
+                field.Value = best;
+                json = data.ToString(Formatting.None);
+            }
+            if (json.Length > limit)
+                throw new ArgumentException("Notification metadata exceeds the payload limit.", "payload");
+            return json;
         }
 
         public static Dictionary<string, string> Read(string payload)
@@ -152,6 +195,8 @@ namespace Wavelength.Web.Services
         public static Tuple<string, string> Describe(Notification n)
         {
             var p = Read(n.Payload);
+            if (p.Count == 0 && n.Type != "welcome" && n.Type != "artist_verified")
+                return Tuple.Create("Notification details are no longer available.", (string)null);
             Func<string, string> g = k => { string v; return p.TryGetValue(k, out v) ? v : ""; };
             switch (n.Type)
             {
@@ -196,7 +241,7 @@ namespace Wavelength.Web.Services
     {
         public static readonly string[] AudioExt = { ".mp3", ".wav", ".ogg", ".m4a" };
         public static readonly string[] ImageExt = { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
-        public const int MaxAudioBytes = 20 * 1024 * 1024;
+        public const int MaxAudioBytes = 35 * 1024 * 1024;
         public const int MaxImageBytes = 4 * 1024 * 1024;
 
         public static bool HasFile(HttpPostedFileBase f) { return f != null && f.ContentLength > 0; }
@@ -205,7 +250,7 @@ namespace Wavelength.Web.Services
         {
             if (!HasFile(f)) return "Choose an audio file.";
             if (!AudioExt.Contains(Path.GetExtension(f.FileName).ToLowerInvariant())) return "Audio must be MP3, WAV, OGG or M4A.";
-            if (f.ContentLength > MaxAudioBytes) return "Audio file must be 20 MB or smaller.";
+            if (f.ContentLength > MaxAudioBytes) return "Audio file must be 35 MB or smaller.";
             if (!(f.ContentType.StartsWith("audio/") || f.ContentType == "application/octet-stream")) return "That file does not look like audio.";
             return null;
         }

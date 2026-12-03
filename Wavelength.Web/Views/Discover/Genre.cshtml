@@ -10,7 +10,7 @@
   <div class="relative mx-auto max-w-7xl px-6 pb-16">
     <a href="/explore" class="sticker bg-paper text-ink">← All genres</a>
     <h1 data-hop class="display mt-8 text-[clamp(4.5rem,14vw,12rem)]">@g.Name</h1>
-    <p class="mt-4 font-mono text-sm font-bold uppercase">@g.TrackCount published tracks</p>
+    <p class="mt-4 font-mono text-sm font-bold uppercase">@g.TrackCount published @(g.TrackCount == 1 ? "track" : "tracks")</p>
     @if (Model.Tracks.Any())
     {
       <button type="button" data-play-all="@string.Join(",", Model.Tracks.Select(t => t.Id))" class="btn-ink mt-8">▶ Play @g.Name</button>
@@ -39,7 +39,7 @@
             {
               <a href="/artists/@a.Id" class="flex items-center gap-3 p-3 hover:bg-volt">
                 @Html.Avatar(a.AvatarUrl, a.StageName, "h-12 w-12 text-xl rounded-full")
-                <span class="min-w-0"><span class="display block truncate text-2xl">@a.StageName@(a.Verified ? " ✓" : "")</span><span class="font-mono text-xs">@Fmt.Count(a.Plays) plays</span></span>
+                <span class="min-w-0"><span class="display block truncate text-2xl">@a.StageName@(a.Verified ? " ✓" : "")</span><span class="font-mono text-xs">@Fmt.Count(a.Plays) @(a.Plays == 1 ? "play" : "plays")</span></span>
               </a>
             }
           </div>

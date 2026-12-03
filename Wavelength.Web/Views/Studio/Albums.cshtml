@@ -62,7 +62,7 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 @Html.Sticker(a.Type, "bg-volt")
                                 @Html.Sticker(a.ReleaseDate.ToString("d MMM yyyy", inv), "bg-paper")
-                                @Html.Sticker(a.Tracks.Count + " tracks", "bg-mint")
+                                @Html.Sticker(AdminUi.Plural(a.Tracks.Count, "track"), "bg-mint")
                             </div>
                             <h2 class="display mt-4 text-5xl">@a.Title</h2>
                         </div>

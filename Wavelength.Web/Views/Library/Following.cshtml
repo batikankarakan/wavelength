@@ -28,7 +28,7 @@
             <a href="@p.Link" class="shrink-0">@Html.Avatar(p.AvatarUrl, p.Name, "h-16 w-16 text-3xl")</a>
             <div class="min-w-0 flex-1">
               <a href="@p.Link" class="display block truncate text-2xl hover:underline">@p.Name@(p.Verified ? " ✓" : "")</a>
-              <p class="truncate font-mono text-xs uppercase">@(p.ArtistId != null ? "Artist" : "@" + p.Username) · @Fmt.Count(p.Followers) followers</p>
+              <p class="truncate font-mono text-xs uppercase">@(p.ArtistId != null ? "Artist" : "@" + p.Username) · @Fmt.Count(p.Followers) @(p.Followers == 1 ? "follower" : "followers")</p>
               <p class="font-mono text-[11px] text-ink/60">since @p.Since.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</p>
             </div>
             <form method="post" action="/follow/@p.UserId">

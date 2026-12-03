@@ -188,12 +188,17 @@ public class UsersTests : IClassFixture<WavelengthFactory>
         Assert.Single(await _app.Notes(target, "artist_verified"));
         Assert.Contains(await _app.Audit("verify_artist"), a => a.Target == "Lumen");
         var artistId = (await U(target)).ArtistProfile!.Id;
-        Assert.Contains("Lumen ✓", (await _app.NewSession().Get($"/artists/{artistId}")).Text.Replace("\n", " "));
+        var profile = await _app.NewSession().Get($"/artists/{artistId}");
+        Assert.Equal(HttpStatusCode.OK, profile.Status);
+        Assert.Equal("Lumen", profile.Doc.QuerySelector("h1")?.TextContent.Trim());
+        Assert.Equal("✓ Verified artist", profile.Doc.QuerySelector(".sticker.bg-cobalt")?.TextContent.Trim());
 
         Assert.Contains("no longer verified", await admin.Flash(await admin.Post($"/admin/users/{target}/verify")));
         Assert.False((await U(target)).ArtistProfile!.Verified);
         Assert.Single(await _app.Notes(target, "artist_verified")); // no notification on unverify
         Assert.Contains(await _app.Audit("unverify_artist"), a => a.Target == "Lumen");
+        var unverifiedProfile = await _app.NewSession().Get($"/artists/{artistId}");
+        Assert.Null(unverifiedProfile.Doc.QuerySelector(".sticker.bg-cobalt"));
 
         var listener = await _app.UserId("listener");
         Assert.Contains("no artist profile", await admin.Flash(await admin.Post($"/admin/users/{listener}/verify")));

@@ -293,6 +293,34 @@ public class InteractionTests : IClassFixture<WavelengthFactory>
         Assert.Equal(before, await _app.Db(db => db.ContactMessages.CountAsync()));
     }
 
+    [Fact]
+    public async Task Contact_form_preserves_a_selected_topic_when_validation_fails()
+    {
+        var s = _app.NewSession();
+        var form = await s.Get("/contact");
+        Assert.Equal("general", form.Doc.QuerySelector("input[type=radio][name=Topic][checked]")?.GetAttribute("value"));
+
+        var fields = new Dictionary<string, string>
+        {
+            ["Name"] = "Topic Retention",
+            ["Email"] = "topic-retention@example.com",
+            ["Topic"] = "feedback",
+            ["Message"] = "Short",
+        };
+        var invalid = await s.Post("/contact", fields);
+        Assert.Equal(HttpStatusCode.OK, invalid.Status);
+        Assert.Contains("Message needs 10 to 500 characters.", invalid.Text);
+        var selectedTopic = invalid.Doc.QuerySelector("input[type=radio][name=Topic][checked]")?.GetAttribute("value");
+        Assert.Equal("feedback", selectedTopic);
+
+        fields["Topic"] = selectedTopic!;
+        fields["Message"] = "This corrected message should be stored as feedback.";
+        var sent = await s.Post("/contact", fields);
+        Assert.Equal("/contact?sent=1", sent.Location);
+        var saved = await _app.Db(db => db.ContactMessages.SingleAsync(x => x.Email == "topic-retention@example.com"));
+        Assert.Equal("feedback", saved.Topic);
+    }
+
     // ---------- saving albums and playlists ----------
 
     [Fact]

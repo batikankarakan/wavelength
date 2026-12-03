@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq.Expressions;
 using System.Web;
 using System.Web.Mvc;
@@ -11,6 +12,33 @@ namespace Wavelength.Web.Infrastructure
     /// <summary>Custom HTML helpers used across the views (Html.Cover, Html.StatusBadge, Html.BrutField ...).</summary>
     public static class HtmlExtensions
     {
+        private static string Initial(string value, string fallback)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return fallback;
+            var text = value.Trim();
+            var length = StringInfo.GetNextTextElement(text).Length;
+            var first = char.ConvertToUtf32(text, 0);
+            // Framework StringInfo preserves surrogate pairs and combining marks. Keep common emoji
+            // modifiers, flag pairs and joiner sequences together as well.
+            if (first >= 0x1F1E6 && first <= 0x1F1FF && length < text.Length)
+            {
+                var next = char.ConvertToUtf32(text, length);
+                if (next >= 0x1F1E6 && next <= 0x1F1FF)
+                    length += StringInfo.GetNextTextElement(text, length).Length;
+            }
+            while (length < text.Length)
+            {
+                var next = char.ConvertToUtf32(text, length);
+                if ((next >= 0x1F3FB && next <= 0x1F3FF) || next == 0xFE0E || next == 0xFE0F ||
+                    (next >= 0xE0020 && next <= 0xE007F))
+                    length += char.IsSurrogatePair(text, length) ? 2 : 1;
+                else if (next == 0x200D && length + 1 < text.Length)
+                    length += 1 + StringInfo.GetNextTextElement(text, length + 1).Length;
+                else break;
+            }
+            return text.Substring(0, length).ToUpperInvariant();
+        }
+
         /// <summary>Cover art: the image, or a colored halftone block with the first letter.</summary>
         public static MvcHtmlString Cover(this HtmlHelper html, CoverVm m)
         {
@@ -33,7 +61,7 @@ namespace Wavelength.Web.Infrastructure
                 img.AddCssClass(size + " shrink-0 border-2 border-ink object-cover" + round);
                 return MvcHtmlString.Create(img.ToString(TagRenderMode.SelfClosing));
             }
-            var initial = string.IsNullOrWhiteSpace(m.Label) ? "♪" : m.Label.Trim().Substring(0, 1).ToUpperInvariant();
+            var initial = Initial(m.Label, "♪");
             var box = new TagBuilder("span");
             box.AddCssClass(size + " relative flex shrink-0 items-center justify-center overflow-hidden border-2 border-ink" + round);
             box.MergeAttribute("style", "background:" + m.Color + ";color:" + Fmt.On(m.Color));
@@ -54,7 +82,7 @@ namespace Wavelength.Web.Infrastructure
                 return MvcHtmlString.Create(img.ToString(TagRenderMode.SelfClosing));
             }
             name = string.IsNullOrWhiteSpace(name) ? "?" : name.Trim();
-            var initial = name.Substring(0, 1).ToUpperInvariant();
+            var initial = Initial(name, "?");
             var color = Fmt.ColorFor(name.Length + initial[0]);
             var span = new TagBuilder("span");
             span.AddCssClass(css + " display flex shrink-0 items-center justify-center border-2 border-ink");

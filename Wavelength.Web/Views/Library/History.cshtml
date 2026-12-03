@@ -15,7 +15,7 @@
     var genreItems = new List<SelectListItem> { new SelectListItem { Value = "", Text = "All genres" } };
     genreItems.AddRange(Model.Genres.Select(g => new SelectListItem { Value = g.Slug, Text = g.Name, Selected = Model.Genre == g.Slug }));
 }
-@Html.Partial("~/Views/Library/_LibraryHero.cshtml", new LibraryHeroVm { Active = "history", Sticker = "History", StickerColor = "bg-flame text-paper", Title = "On", Highlight = "repeat.", Text = "Every track you played for 30 seconds or more. Only you can see this." })
+@Html.Partial("~/Views/Library/_LibraryHero.cshtml", new LibraryHeroVm { Active = "history", Sticker = "History", StickerColor = "bg-flame text-paper", Title = "On", Highlight = "repeat.", Text = "Tracks you listened to for at least 30 seconds or played to the end. Only you can see this." })
 
 <section class="section !pt-12">
   <div class="grid gap-6 sm:grid-cols-3">
@@ -62,7 +62,7 @@
       <div data-reveal>
         <div class="mb-4 flex items-baseline justify-between gap-4 border-b-2 border-ink pb-2">
           <h2 class="display text-4xl">@dayLabel(day.Day)</h2>
-          <span class="font-mono text-xs uppercase">@day.Entries.Count plays</span>
+          <span class="font-mono text-xs uppercase">@AdminUi.Plural(day.Entries.Count, "play")</span>
         </div>
         <div class="brut bg-paper" data-tracklist>
           @foreach (var e in day.Entries)

@@ -25,7 +25,7 @@ Optional items that are implemented and must stay working: AJAX helpers + jQuery
 
 ## Build and run
 
-**Windows (the target platform):** open `Wavelength.sln` in Visual Studio 2019/2022 (workload "ASP.NET and web
+**Windows (the target platform):** open `Wavelength.sln` in Visual Studio 2022 (workload "ASP.NET and web
 development") and press F5. NuGet restores `packages/`, IIS Express serves http://localhost:5281, and the first
 request creates `App_Data\Wavelength.mdf` (LocalDB) with all tables and demo data.
 
@@ -40,12 +40,22 @@ tools/check.sh                       # compile C# + ALL Razor views for .NET Fra
 download them from nuget.org into `packages/<Id>.<Version>/` (the `.nupkg` is a zip), using the versions listed in
 `Wavelength.Web/packages.config`. Mono's `nuget` crashes under x86 emulation on Apple Silicon.
 
-**Tests** (black-box, .NET 8, need Docker):
+**Tests** (black-box, .NET 8 SDK):
+
+On Windows, build the MVC 5 app first, then run the tests with IIS Express and LocalDB (no Docker required):
+
+```powershell
+dotnet test tests/Wavelength.Tests
+```
+
+On macOS/Linux, the tests use Docker and SQL Server:
 
 ```bash
 docker compose up -d sql
-dotnet test tests/Wavelength.Tests   # ~2 min; each test class starts the app in its own container with a fresh DB
+dotnet test tests/Wavelength.Tests
 ```
+
+Each test class has its own fresh, seeded database. Set `WAVELENGTH_TEST_HOST` to `iisexpress` or `docker` to override the default host.
 
 **Before you say a change is done:** `tools/check.sh` must print `Build succeeded` with 0 errors, and
 `dotnet test tests/Wavelength.Tests` must pass. Views are compiled at runtime by ASP.NET, so on Windows a view

@@ -14,6 +14,16 @@ public class Session
 
     public Session(HttpClient client) => Client = client;
 
+    private static void CaptureServerError(HttpResponseMessage response, string html)
+    {
+        if ((int)response.StatusCode < 500) return;
+        var directory = Path.Combine(Path.GetTempPath(), "wavelength-http-errors");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".html");
+        File.WriteAllText(path, html);
+        Console.Error.WriteLine($"HTTP {(int)response.StatusCode} from {response.RequestMessage?.RequestUri}; response saved to {path}");
+    }
+
     public record Page(HttpStatusCode Status, IHtmlDocument Doc, string Html, HttpResponseMessage Response)
     {
         /// <summary>Redirect target as a local path ("/login?ReturnUrl=..."), also when the server sent an absolute URL.</summary>
@@ -33,6 +43,7 @@ public class Session
     {
         var res = await Client.GetAsync(url);
         var html = await res.Content.ReadAsStringAsync();
+        CaptureServerError(res, html);
         var doc = Parser.ParseDocument(html);
         // the layout writes @Html.AntiForgeryToken() into #csrf (sent as X-CSRF-TOKEN / form field)
         var t = (doc.QuerySelector("#csrf input[name=__RequestVerificationToken]") ?? doc.QuerySelector("input[name=__RequestVerificationToken]"))?.GetAttribute("value");
@@ -53,6 +64,7 @@ public class Session
         if (withToken) list.Add(new("__RequestVerificationToken", await Token()));
         var res = await Client.PostAsync(url, new FormUrlEncodedContent(list));
         var html = await res.Content.ReadAsStringAsync();
+        CaptureServerError(res, html);
         return new Page(res.StatusCode, Parser.ParseDocument(html), html, res);
     }
 
@@ -63,6 +75,7 @@ public class Session
         content.Add(new StringContent(await Token()), "__RequestVerificationToken");
         var res = await Client.PostAsync(url, content);
         var html = await res.Content.ReadAsStringAsync();
+        CaptureServerError(res, html);
         return new Page(res.StatusCode, Parser.ParseDocument(html), html, res);
     }
 

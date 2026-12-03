@@ -28,7 +28,7 @@ else
             {
                 <span class="sticker hidden bg-paper lg:block">@t.Genre</span>
             }
-            <span class="hidden w-16 text-right font-mono text-sm md:block" title="@t.Plays plays">@Fmt.Count(t.Plays)</span>
+            <span class="hidden w-16 text-right font-mono text-sm md:block" title="@t.Plays @(t.Plays == 1 ? "play" : "plays")">@Fmt.Count(t.Plays)</span>
             <button type="button" data-like="@t.Id" aria-pressed="@(t.Liked ? "true" : "false")" class="like-btn flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink font-mono text-lg transition hover:scale-110 @(t.Liked ? "bg-flame text-paper" : "bg-paper")" aria-label="Like @t.Title">♥</button>
             <span class="w-11 text-right font-mono text-sm font-bold">@Fmt.Duration(t.DurationSec)</span>
             @if (Model.Extra != null) { @Model.Extra(t) }

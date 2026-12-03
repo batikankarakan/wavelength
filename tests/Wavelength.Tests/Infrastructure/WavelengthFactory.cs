@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Net;
 using System.Net.Sockets;
+using System.Xml.Linq;
 using Microsoft.EntityFrameworkCore;
 using Wavelength.Web.Data;
 
@@ -30,6 +31,9 @@ public class WavelengthFactory : IAsyncLifetime
     private string _container = "";
 
     private Process? _iisExpress;
+    private string? _iisConfigDirectory;
+    private readonly Queue<string> _iisLog = new();
+    private readonly object _iisLogLock = new();
 
     public static readonly bool UseIisExpress =
         (Environment.GetEnvironmentVariable("WAVELENGTH_TEST_HOST") ?? (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "iisexpress" : "docker"))
@@ -91,6 +95,11 @@ public class WavelengthFactory : IAsyncLifetime
         var until = DateTime.UtcNow.AddMinutes(4);
         while (true)
         {
+            if (UseIisExpress && _iisExpress!.HasExited)
+            {
+                _iisExpress.WaitForExit(); // drain redirected output before reporting startup failure
+                throw new InvalidOperationException($"IIS Express exited with code {_iisExpress.ExitCode} on {BaseUrl}:\n{IisLog()}");
+            }
             try
             {
                 var res = await http.GetAsync(BaseUrl + "/terms");
@@ -98,7 +107,7 @@ public class WavelengthFactory : IAsyncLifetime
             }
             catch (Exception) when (DateTime.UtcNow < until) { }
             if (DateTime.UtcNow > until)
-                throw new TimeoutException("The app did not start: " + (UseIisExpress ? "IIS Express on " + BaseUrl : await Docker($"logs --tail 30 {_container}")));
+                throw new TimeoutException("The app did not start: " + (UseIisExpress ? "IIS Express on " + BaseUrl + "\n" + IisLog() : await Docker($"logs --tail 30 {_container}")));
             await Task.Delay(1000);
         }
     }
@@ -133,16 +142,53 @@ public class WavelengthFactory : IAsyncLifetime
             ?? throw new FileNotFoundException("iisexpress.exe not found (install Visual Studio's ASP.NET workload or set IISEXPRESS_PATH).");
 
         RegisterUploadsCleanup(Path.Combine(web, "uploads"));
-        var psi = new ProcessStartInfo(exe, $"/path:\"{web}\" /port:{port} /clr:v4.0 /systray:false")
+        var config = CreateIisConfiguration(exe, web, port);
+        var psi = new ProcessStartInfo(exe, $"/config:\"{config}\" /site:WavelengthTests /systray:false")
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
         };
         psi.Environment["WAVELENGTH_DB"] = AppSql; // inherited by the app (AppDbContext.DefaultConnection)
         _iisExpress = Process.Start(psi)!;
-        _iisExpress.OutputDataReceived += (_, _) => { };
-        _iisExpress.ErrorDataReceived += (_, _) => { };
+        _iisExpress.OutputDataReceived += (_, e) => RecordIisLog(e.Data);
+        _iisExpress.ErrorDataReceived += (_, e) => RecordIisLog(e.Data);
         _iisExpress.BeginOutputReadLine();
         _iisExpress.BeginErrorReadLine();
+    }
+
+    private string CreateIisConfiguration(string exe, string web, int port)
+    {
+        // /path generates timestamp-named files in a shared temp directory. Parallel launches can
+        // pick the same name and overwrite each other's configuration, so give each fixture its own.
+        var templateDirectory = Path.Combine(Path.GetDirectoryName(exe)!, "config", "templates", "PersonalWebServer");
+        var config = XDocument.Load(Path.Combine(templateDirectory, "applicationhost.config"));
+        var appHost = config.Root!.Element("system.applicationHost")!;
+        foreach (var pool in appHost.Element("applicationPools")!.Elements("add"))
+            pool.SetAttributeValue("CLRConfigFile", Path.Combine(templateDirectory, "aspnet.config"));
+        var site = appHost.Element("sites")!.Element("site")!;
+        site.SetAttributeValue("name", "WavelengthTests");
+        site.Element("application")!.Element("virtualDirectory")!.SetAttributeValue("physicalPath", web);
+        site.Element("bindings")!.Element("binding")!.SetAttributeValue("bindingInformation", $":{port}:localhost");
+
+        _iisConfigDirectory = Path.Combine(Path.GetTempPath(), "wavelength-tests", DatabaseName);
+        Directory.CreateDirectory(_iisConfigDirectory);
+        var path = Path.Combine(_iisConfigDirectory, "applicationhost.config");
+        config.Save(path);
+        return path;
+    }
+
+    private void RecordIisLog(string? line)
+    {
+        if (line == null) return;
+        lock (_iisLogLock)
+        {
+            _iisLog.Enqueue(line);
+            while (_iisLog.Count > 40) _iisLog.Dequeue();
+        }
+    }
+
+    private string IisLog()
+    {
+        lock (_iisLogLock) return string.Join(Environment.NewLine, _iisLog);
     }
 
     /// <summary>Files the tests upload land in Wavelength.Web\\uploads; they are deleted when the test run ends.</summary>
@@ -165,11 +211,39 @@ public class WavelengthFactory : IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         if (_container != "") try { await Docker($"rm -f {_container}", 60); } catch { /* already gone */ }
-        if (_iisExpress != null) try { _iisExpress.Kill(true); _iisExpress.Dispose(); } catch { /* already gone */ }
+        if (_iisExpress != null)
+        {
+            try
+            {
+                if (!_iisExpress.HasExited) _iisExpress.Kill(true);
+                await _iisExpress.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch { /* best effort */ }
+            finally { _iisExpress.Dispose(); }
+        }
+        if (_iisConfigDirectory != null)
+        {
+            try
+            {
+                File.Delete(Path.Combine(_iisConfigDirectory, "applicationhost.config"));
+                Directory.Delete(_iisConfigDirectory);
+            }
+            catch { /* best effort */ }
+        }
         try
         {
             await using var db = NewDb();
-            await db.Database.ExecuteSqlRawAsync($"IF DB_ID('{DatabaseName}') IS NOT NULL BEGIN ALTER DATABASE [{DatabaseName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{DatabaseName}]; END");
+            await db.Database.ExecuteSqlAsync($"""
+                DECLARE @databaseName sysname = {DatabaseName};
+                IF DB_ID(@databaseName) IS NOT NULL
+                BEGIN
+                    DECLARE @quotedName nvarchar(258) = QUOTENAME(@databaseName);
+                    DECLARE @statement nvarchar(max) =
+                        N'ALTER DATABASE ' + @quotedName + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; '
+                        + N'DROP DATABASE ' + @quotedName + N';';
+                    EXEC sys.sp_executesql @statement;
+                END;
+                """);
         }
         catch { /* best effort */ }
     }

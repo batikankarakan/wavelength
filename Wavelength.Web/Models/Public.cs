@@ -63,7 +63,7 @@ namespace Wavelength.Web.Models
     {
         public ContactForm() { Topic = "general"; }
 
-        [Required(ErrorMessage = "Please tell us your name."), StringLength(80, MinimumLength = 2, ErrorMessage = "Please tell us your name.")]
+        [Required(ErrorMessage = "Please tell us your name."), StringLength(80, MinimumLength = 2, ErrorMessage = "Name must be 2-80 characters.")]
         public string Name { get; set; }
 
         [Required(ErrorMessage = "Enter a valid email address."), EmailAddress(ErrorMessage = "Enter a valid email address."), StringLength(120, ErrorMessage = "Email can be at most 120 characters.")]

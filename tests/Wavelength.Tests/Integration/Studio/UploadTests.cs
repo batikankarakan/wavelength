@@ -57,6 +57,82 @@ public class UploadTests : IClassFixture<WavelengthFactory>
         Assert.Contains("saved as a draft", (await s.Get("/studio/tracks")).Text);
     }
 
+    private static byte[] WavOfSize(int byteLength)
+    {
+        var bytes = new byte[byteLength];
+        using var writer = new BinaryWriter(new MemoryStream(bytes, writable: true));
+        writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+        writer.Write(byteLength - 8);
+        writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+        writer.Write(16); // PCM format chunk
+        writer.Write((short)1); // PCM
+        writer.Write((short)1); // mono
+        writer.Write(8000); // samples per second
+        writer.Write(8000); // bytes per second
+        writer.Write((short)1); // block alignment
+        writer.Write((short)8); // bits per sample
+        writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+        writer.Write(byteLength - 44);
+        return bytes;
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task Audio_size_limit_is_35_MB(int extraBytes, bool accepted)
+    {
+        const int limit = 35 * 1024 * 1024;
+        var title = accepted ? "Audio at 35 MB" : "Audio over 35 MB";
+        var s = await _app.LoginAs("kora@wavelength.app");
+        var count = await _app.Db(db => db.Tracks.CountAsync());
+        using var form = Upload(title, "draft", new[] { await GenreId("house") }, audio: false)
+            .File("Form.Audio", "boundary.wav", "audio/wav", WavOfSize(limit + extraBytes));
+        if (accepted)
+        {
+            // A maximum-size audio file and cover must fit the multipart request together.
+            var cover = new byte[4 * 1024 * 1024];
+            T2Files.Png.CopyTo(cover, 0);
+            form.File("Form.Cover", "cover.png", "image/png", cover);
+        }
+
+        var res = await s.PostMultipart("/studio/upload", form);
+        if (accepted)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, res.Status);
+            Assert.Equal("/studio/tracks", res.Location);
+            var track = await _app.Db(db => db.Tracks.SingleAsync(t => t.Title == title));
+            Assert.Equal(TrackStatus.Draft, track.Status);
+            Assert.StartsWith("/uploads/audio/", track.AudioUrl);
+            Assert.StartsWith("/uploads/covers/", track.CoverUrl);
+            using var stored = await s.Client.GetAsync(track.AudioUrl, HttpCompletionOption.ResponseHeadersRead);
+            Assert.Equal(HttpStatusCode.OK, stored.StatusCode);
+            Assert.Equal((long)limit, stored.Content.Headers.ContentLength);
+        }
+        else
+        {
+            // HTTP 200 with the form error proves the application, rather than IIS, rejected it.
+            Assert.Equal(HttpStatusCode.OK, res.Status);
+            Assert.Contains("Audio file must be 35 MB or smaller.", res.Text);
+            Assert.Equal(count, await _app.Db(db => db.Tracks.CountAsync()));
+        }
+    }
+
+    [Fact]
+    public async Task Cover_over_4_MB_is_still_refused()
+    {
+        var cover = new byte[4 * 1024 * 1024 + 1];
+        T2Files.Png.CopyTo(cover, 0);
+        var count = await _app.Db(db => db.Tracks.CountAsync());
+        var s = await _app.LoginAs("kora@wavelength.app");
+        using var form = Upload("Oversized cover", "draft", new[] { await GenreId("house") })
+            .File("Form.Cover", "cover.png", "image/png", cover);
+
+        var res = await s.PostMultipart("/studio/upload", form);
+        Assert.Equal(HttpStatusCode.OK, res.Status);
+        Assert.Contains("Images must be 4 MB or smaller.", res.Text);
+        Assert.Equal(count, await _app.Db(db => db.Tracks.CountAsync()));
+    }
+
     [Fact]
     public async Task Submit_for_review_makes_it_pending_and_notifies_every_active_staff_member()
     {

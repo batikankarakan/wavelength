@@ -3,7 +3,7 @@
     var code = Model is int ? (int)Model : 500;
     string title, line, color;
     if (code == 403) { title = "Backstage only."; line = "You don't have access to this page. Log in with the right account or head back to the music."; color = "bg-flame text-paper"; }
-    else if (code == 404) { title = "Track not found."; line = "This page skipped. Maybe it was moved, hidden or never existed."; color = "bg-volt"; }
+    else if (code == 404) { title = "Page not found."; line = "This page may have moved, been removed, or never existed."; color = "bg-volt"; }
     else if (code == 401) { title = "Who's there?"; line = "Log in to see this page."; color = "bg-volt"; }
     else { title = "Feedback loop."; line = "Something went wrong on our side. Try again in a moment."; color = "bg-cobalt text-paper"; }
     ViewBag.Title = code + " " + title;

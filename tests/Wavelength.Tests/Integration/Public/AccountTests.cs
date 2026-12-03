@@ -78,7 +78,7 @@ public class AccountTests : IClassFixture<WavelengthFactory>
     }
 
     [Theory]
-    [InlineData("Password", "short", "Password needs at least 8 characters.")]
+    [InlineData("Password", "short", "Password must be 8-100 characters.")]
     [InlineData("ConfirmPassword", "different123", "Passwords do not match.")]
     [InlineData("Username", "bad name!", "Use letters, numbers, dots and underscores only.")]
     [InlineData("Email", "not-an-email", "Enter a valid email address.")]
@@ -92,6 +92,47 @@ public class AccountTests : IClassFixture<WavelengthFactory>
         Assert.Equal(HttpStatusCode.OK, res.Status);
         Assert.Contains(error, res.Text);
         Assert.False(await _app.Db(db => db.Users.AnyAsync(u => u.Username == "valid_user")));
+    }
+
+    [Theory]
+    [InlineData("register")]
+    [InlineData("reset")]
+    [InlineData("settings")]
+    public async Task Password_over_100_characters_explains_the_supported_range(string form)
+    {
+        var password = new string('x', 101);
+        var s = _app.NewSession();
+        Session.Page page;
+        if (form == "register")
+        {
+            var fields = Registration("long_password", "long-password@example.com");
+            fields["Password"] = fields["ConfirmPassword"] = password;
+            page = await Register(s, fields);
+            Assert.False(await _app.Db(db => db.Users.AnyAsync(u => u.Username == "long_password")));
+        }
+        else if (form == "reset")
+        {
+            await s.Get("/forgot-password");
+            var requested = await s.Post("/forgot-password", new Dictionary<string, string> { ["Email"] = "listener@wavelength.app" });
+            var reset = await s.Get(ResetPath(requested));
+            page = await s.Post("/reset-password", new Dictionary<string, string>
+            {
+                ["Token"] = reset.Doc.QuerySelector("input[name=Token]")!.GetAttribute("value")!,
+                ["Password"] = password, ["ConfirmPassword"] = password,
+            });
+        }
+        else
+        {
+            s = await _app.LoginAs("listener@wavelength.app");
+            page = await s.Post("/settings/password", new Dictionary<string, string>
+            {
+                ["Password.CurrentPassword"] = Seeder.DemoPassword,
+                ["Password.NewPassword"] = password, ["Password.ConfirmPassword"] = password,
+            });
+        }
+        Assert.Equal(HttpStatusCode.OK, page.Status);
+        Assert.Contains("Password must be 8-100 characters.", page.Text);
+        Assert.DoesNotContain("Password needs at least 8 characters.", page.Text);
     }
 
     [Fact]
@@ -190,7 +231,7 @@ public class AccountTests : IClassFixture<WavelengthFactory>
         var s = _app.NewSession();
         await s.Get("/forgot-password");
         var sent = await s.Post("/forgot-password", new Dictionary<string, string> { ["email"] = "Deniz@Example.com" });
-        Assert.Contains("Check your inbox.", sent.Text);
+        Assert.Contains("Reset request received.", sent.Text);
         var link = ResetPath(sent);
         Assert.StartsWith("/reset-password?token=", link);
 
@@ -200,7 +241,7 @@ public class AccountTests : IClassFixture<WavelengthFactory>
 
         // validation error keeps the form
         var bad = await s.Post("/reset-password", new Dictionary<string, string> { ["Token"] = token, ["Password"] = "short", ["ConfirmPassword"] = "short" });
-        Assert.Contains("Password needs at least 8 characters.", bad.Text);
+        Assert.Contains("Password must be 8-100 characters.", bad.Text);
 
         var ok = await s.Post("/reset-password", new Dictionary<string, string> { ["Token"] = token, ["Password"] = "brand-new-pass", ["ConfirmPassword"] = "brand-new-pass" });
         Assert.Equal("/", ok.Location);
@@ -223,7 +264,7 @@ public class AccountTests : IClassFixture<WavelengthFactory>
         var s = _app.NewSession();
         await s.Get("/forgot-password");
         var unknown = await s.Post("/forgot-password", new Dictionary<string, string> { ["email"] = "nobody@example.com" });
-        Assert.Contains("Check your inbox.", unknown.Text);
+        Assert.Contains("Reset request received.", unknown.Text);
         Assert.DoesNotContain("Open the reset link", unknown.Text);
 
         var invalid = await s.Post("/forgot-password", new Dictionary<string, string> { ["email"] = "not an email" });

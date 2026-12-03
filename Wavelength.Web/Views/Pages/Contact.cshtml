@@ -20,7 +20,7 @@
       <div data-reveal="100" class="brut bg-white p-6"><p class="eyebrow">Where</p><p class="display mt-1 text-3xl">Istanbul, Türkiye</p></div>
       <div data-reveal="200" class="brut bg-cobalt p-6 text-paper"><p class="eyebrow">Response time</p><p class="display mt-1 text-3xl">Usually within 24h</p></div>
       <div data-reveal="300" class="flex gap-3">
-        <a href="#" class="btn-paper !px-5">IG</a><a href="#" class="btn-paper !px-5">X</a><a href="#" class="btn-paper !px-5">GH</a>
+        <a href="https://github.com/batikankarakan/wavelength" class="btn-paper !px-5">↗ GitHub</a>
       </div>
     </div>
 
@@ -45,17 +45,19 @@
             @Html.BrutField(m => m.Name, "Name", placeholder: "Your name", autocomplete: "name")
             @Html.BrutField(m => m.Email, "Email", "email", "you@example.com", "email")
           </div>
-          <div>
-            <p class="eyebrow mb-2">Topic</p>
-            @Html.HiddenFor(m => m.Topic, new { id = "contact-topic" })
-            <div class="flex flex-wrap gap-3" id="topic-chips">
-              @foreach (var t in ContactForm.Topics)
+          <fieldset>
+            <legend class="eyebrow mb-2">Topic</legend>
+            <div class="flex flex-wrap gap-3">
+              @foreach (var topic in ContactForm.Topics)
               {
-                <button type="button" data-topic="@t.Item1" class="border-2 border-ink px-4 py-2 font-mono text-sm font-bold uppercase transition hover:-translate-y-0.5 @(Model.Topic == t.Item1 ? "bg-ink text-paper shadow-brut-sm" : "bg-paper")">@t.Item2</button>
+                <label class="cursor-pointer">
+                  @Html.RadioButtonFor(m => m.Topic, topic.Item1, new { @class = "peer sr-only", id = "contact-topic-" + topic.Item1, aria_describedby = "contact-topic-error" })
+                  <span class="inline-block border-2 border-ink bg-paper px-4 py-2 font-mono text-sm font-bold uppercase transition hover:-translate-y-0.5 peer-checked:bg-ink peer-checked:text-paper peer-checked:shadow-brut-sm peer-focus-visible:ring-4 peer-focus-visible:ring-cobalt">@topic.Item2</span>
+                </label>
               }
             </div>
-            @Html.ValidationMessageFor(m => m.Topic, null, new { @class = "err block" })
-          </div>
+            @Html.ValidationMessageFor(m => m.Topic, null, new { @class = "err block", id = "contact-topic-error" })
+          </fieldset>
           <div>
             @Html.LabelFor(m => m.Message, "Message", new { @class = "label" })
             @Html.TextAreaFor(m => m.Message, new { @class = "field resize-none", rows = 6, maxlength = 500, placeholder = "What's on your mind?" })
@@ -73,13 +75,12 @@
 
 @section Scripts {
 <script>
-  // jQuery: topic chips fill the hidden Topic field, live character counter, "Sending…" state after client validation passes
+  // Update the character count while typing and show the sending state after validation.
   $(function () {
     var $form = $('#contact-form');
-    $('#topic-chips').on('click', '[data-topic]', function () {
-      $('#contact-topic').val($(this).data('topic'));
-      $('#topic-chips [data-topic]').removeClass('bg-ink text-paper shadow-brut-sm').addClass('bg-paper');
-      $(this).removeClass('bg-paper').addClass('bg-ink text-paper shadow-brut-sm');
+    // Clear corrected errors while editing so the topic controls do not move on blur.
+    $form.on('input', 'input.input-validation-error, textarea.input-validation-error', function () {
+      if ($.fn.valid) $(this).valid();
     });
     $('#Message').on('input', function () { $('#message-count').text(this.value.length); });
     $form.on('submit', function () {

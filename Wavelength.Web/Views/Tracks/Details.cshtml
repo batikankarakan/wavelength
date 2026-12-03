@@ -33,7 +33,7 @@
         </div>
         <div class="mt-4 h-10"><div class="flex h-full items-end gap-1.5">@for (var n = 1; n <= 26; n++) { <i class="bar" style="background:@on;animation-delay:@((-((n * 137) % 100) / 80.0).ToString(System.Globalization.CultureInfo.InvariantCulture))s"></i> }</div></div>
       </div>
-      <span class="sticker absolute -bottom-4 -right-3 z-10 bg-mint">▶ @Fmt.Count(t.Plays) plays</span>
+      <span class="sticker absolute -bottom-4 -right-3 z-10 bg-mint">▶ @Fmt.Count(t.Plays) @(t.Plays == 1 ? "play" : "plays")</span>
     </div>
 
     <!-- info -->
@@ -110,7 +110,7 @@
     <div>
       <h2 data-hop class="display text-5xl md:text-6xl">Lyrics</h2>
       <div class="brut mt-6 bg-volt p-6 md:p-8">
-        @if (string.IsNullOrWhiteSpace(Model.Lyrics)) { <p class="font-mono text-sm">Instrumental. Just vibes, no words.</p> }
+        @if (string.IsNullOrWhiteSpace(Model.Lyrics)) { <p class="font-mono text-sm">No lyrics provided.</p> }
         else { <p class="prose-lyrics">@Model.Lyrics</p> }
       </div>
       @if (Model.MoreFromArtist.Any())

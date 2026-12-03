@@ -187,7 +187,7 @@ namespace Wavelength.Web.Models
         [Required(ErrorMessage = "Enter your current password."), DataType(DataType.Password), Display(Name = "Current")]
         public string CurrentPassword { get; set; }
 
-        [Required(ErrorMessage = "Choose a new password."), StringLength(100, MinimumLength = 8, ErrorMessage = "Password needs at least 8 characters.")]
+        [Required(ErrorMessage = "Choose a new password."), StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be 8-100 characters.")]
         [DataType(DataType.Password), Display(Name = "New")]
         public string NewPassword { get; set; }
 

@@ -37,9 +37,9 @@
     {
         <div data-reveal class="mt-8 flex flex-wrap items-center gap-4 border-2 border-ink bg-volt p-5 shadow-brut">
             <span class="display text-3xl">To do</span>
-            @if (pending > 0) { <a href="/admin/review" class="btn-ink btn-sm">@pending tracks to review →</a> }
-            @if (Model.OpenReports > 0) { <a href="/admin/reports" class="btn-flame btn-sm">@Model.OpenReports open reports →</a> }
-            @if (User.IsAdmin() && Model.UnreadMessages > 0) { <a href="/admin/messages?status=new" class="btn-paper btn-sm">@Model.UnreadMessages new messages →</a> }
+            @if (pending > 0) { <a href="/admin/review" class="btn-ink btn-sm">@AdminUi.Plural(pending, "track") to review →</a> }
+            @if (Model.OpenReports > 0) { <a href="/admin/reports" class="btn-flame btn-sm">@Model.OpenReports open @(Model.OpenReports == 1 ? "report" : "reports") →</a> }
+            @if (User.IsAdmin() && Model.UnreadMessages > 0) { <a href="/admin/messages?status=new" class="btn-paper btn-sm">@Model.UnreadMessages new @(Model.UnreadMessages == 1 ? "message" : "messages") →</a> }
         </div>
     }
 

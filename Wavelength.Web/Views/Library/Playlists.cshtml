@@ -7,7 +7,7 @@
 
 <section class="section !pt-12">
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <p class="eyebrow">/ @Model.Playlists.Count playlists</p>
+    <p class="eyebrow">/ @AdminUi.Plural(Model.Playlists.Count, "playlist")</p>
     @Html.ActionLink("+ New playlist", "New", "PlaylistsManage", null, new { @class = "btn-volt" })
   </div>
   <div class="mt-8">

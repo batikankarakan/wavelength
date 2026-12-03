@@ -75,7 +75,8 @@
   .wiggle:hover { transform: translate(-3px, -3px); box-shadow: 10px 10px 0 #0A0A0A; }
 }
 
-.hop-w { display: inline-block; white-space: nowrap; }
+[data-hop] { overflow-wrap: anywhere; }
+.hop-w { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .hop-c { display: inline-block; transition: transform .18s cubic-bezier(.3,1.8,.5,1), color .18s; }
 .hop-c:hover { transform: translateY(-.09em) rotate(-5deg); color: var(--hop, #FF4A1C); }
 .hop-ink { --hop: #0A0A0A; }

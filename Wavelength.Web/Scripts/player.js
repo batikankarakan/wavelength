@@ -136,14 +136,14 @@
       });
 
       const progress = computed(() => (duration.value ? (time.value / duration.value) * 100 : 0));
-      return { track, playing, time, duration, volume, loading, error, expanded, queue, index, toggle, next, prev, seek, close, progress, fmt: WL.fmt };
+      return { track, playing, time, duration, volume, loading, error, expanded, queue, index, toggle, next, prev, seek, close, progress, fmt: WL.fmt, initial: WL.initial };
     },
     template: `
     <div v-if="track" class="fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-ink p-3 text-paper md:px-6">
       <div class="mx-auto flex max-w-7xl items-center gap-3 md:gap-5">
         <a :href="'/tracks/' + track.id" class="relative h-14 w-14 shrink-0 overflow-hidden border-2 border-paper" :style="{ background: track.color }">
           <img v-if="track.coverUrl" :src="track.coverUrl" alt="" class="h-full w-full object-cover">
-          <span v-else class="display flex h-full w-full items-center justify-center text-2xl" :style="{ color: track.onColor }">{{ track.title.charAt(0) }}</span>
+          <span v-else class="display flex h-full w-full items-center justify-center text-2xl" :style="{ color: track.onColor }">{{ initial(track.title) }}</span>
         </a>
         <div class="min-w-0 flex-1 sm:w-56 sm:flex-none">
           <a :href="'/tracks/' + track.id" class="display block truncate text-xl hover:text-volt md:text-2xl">{{ track.title }}</a>

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Wavelength.Tests.Infrastructure;
 using Wavelength.Web.Data;
@@ -110,6 +111,78 @@ public class UploadWorkflowTests : IClassFixture<WavelengthFactory>
         var audit = await _app.Db(db => db.AuditLogs.Where(a => a.Target.Contains($"#{track.Id} ")).Select(a => a.Action).ToListAsync());
         Assert.Contains("reject_track", audit);
         Assert.Contains("approve_track", audit);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Escaped_notification_text_keeps_valid_JSON_full_reason_and_the_track_link(bool emojiTitle)
+    {
+        // Both inputs satisfy the application limits but their JSON escapes exceed 500 characters.
+        var title = emojiTitle ? string.Concat(Enumerable.Repeat("🎵", 60)) : new string('"', 120);
+        var reason = new string('"', 200);
+        var artist = await _app.LoginAs("kora@wavelength.app");
+        var moderator = await _app.LoginAs("mod@wavelength.app");
+        using var form = await Form(title, "submit");
+        var upload = await artist.PostMultipart("/studio/upload", form);
+        Assert.Equal(HttpStatusCode.Redirect, upload.Status);
+        var trackId = await _app.TrackId(title);
+
+        var rejection = await moderator.Post($"/admin/review/{trackId}/reject", F(("reason", reason)));
+        Assert.Equal(HttpStatusCode.Redirect, rejection.Status);
+        Assert.Equal(TrackStatus.Rejected, (await _app.Track(trackId)).Status);
+        Assert.Equal(title, (await _app.Track(trackId)).Title); // only the notification excerpt may shorten
+
+        var note = (await _app.Notes(await _app.UserId("kora"), "track_rejected")).Last();
+        Assert.InRange(note.Payload.Length, 1, 500);
+        using var payload = JsonDocument.Parse(note.Payload);
+        Assert.Equal(JsonValueKind.Number, payload.RootElement.GetProperty("track_id").ValueKind);
+        Assert.Equal(trackId, payload.RootElement.GetProperty("track_id").GetInt32());
+        Assert.Equal(reason, payload.RootElement.GetProperty("reason").GetString());
+        var excerpt = payload.RootElement.GetProperty("title").GetString()!;
+        Assert.False(string.IsNullOrWhiteSpace(excerpt));
+        Assert.EndsWith("…", excerpt);
+        Assert.True(excerpt.Length < title.Length);
+        Assert.NotEmpty(new System.Text.UTF8Encoding(false, true).GetBytes(excerpt));
+        if (emojiTitle) Assert.StartsWith("🎵", excerpt);
+
+        var edit = await artist.Get($"/studio/tracks/{trackId}");
+        Assert.Equal(HttpStatusCode.OK, edit.Status);
+        Assert.Contains(reason, edit.Text);
+        var inbox = await artist.Get("/notifications");
+        Assert.Equal(HttpStatusCode.OK, inbox.Status);
+        Assert.Contains(reason, inbox.Text);
+        Assert.Contains(excerpt, inbox.Text);
+        var opened = await artist.Post($"/notifications/{note.Id}/open");
+        Assert.Equal(HttpStatusCode.Redirect, opened.Status);
+        Assert.Equal($"/studio/tracks/{trackId}", opened.Location);
+    }
+
+    [Fact]
+    public async Task Malformed_historical_notification_has_a_fallback_without_hiding_valid_empty_payloads()
+    {
+        var userId = await _app.UserId("kora");
+        var malformedId = 0;
+        await _app.Db(async db =>
+        {
+            var malformed = new Notification
+            {
+                UserId = userId, Type = "track_rejected", Payload = "{\"title\":\"Old clipped notification",
+            };
+            db.Notifications.AddRange(malformed,
+                new Notification { UserId = userId, Type = "welcome", Payload = "{}" },
+                new Notification { UserId = userId, Type = "artist_verified", Payload = "{}" });
+            await db.SaveChangesAsync();
+            malformedId = malformed.Id;
+        });
+
+        var inbox = await (await _app.LoginAs("kora@wavelength.app")).Get("/notifications");
+        Assert.Equal(HttpStatusCode.OK, inbox.Status);
+        Assert.Contains("Notification details are no longer available.", inbox.Text);
+        Assert.DoesNotContain("Your track \"\" was rejected:", inbox.Text);
+        Assert.Null(inbox.Doc.QuerySelector($"form[action='/notifications/{malformedId}/open']"));
+        Assert.Contains("Welcome to Wavelength. Start by liking a few tracks.", inbox.Text);
+        Assert.Contains("Your artist profile is now verified.", inbox.Text);
     }
 
     [Fact]

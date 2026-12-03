@@ -21,9 +21,9 @@
       <p class="font-mono text-sm">@@@u.Username</p>
       @if (!string.IsNullOrWhiteSpace(u.Bio)) { <p class="mt-4 max-w-2xl text-xl font-medium">@u.Bio</p> }
       <div class="mt-6 flex flex-wrap gap-6 font-mono text-sm">
-        <span><b class="display text-3xl">@Model.Followers</b> followers</span>
+        <span><b class="display text-3xl">@Model.Followers</b> @(Model.Followers == 1 ? "follower" : "followers")</span>
         <span><b class="display text-3xl">@Model.Following</b> following</span>
-        <span><b class="display text-3xl">@Model.LikedCount</b> liked tracks</span>
+        <span><b class="display text-3xl">@Model.LikedCount</b> liked @(Model.LikedCount == 1 ? "track" : "tracks")</span>
       </div>
       <div class="mt-8 flex flex-wrap items-center gap-3">
         @if (Model.IsSelf) { <a href="/settings" class="btn-ink">✎ Edit profile</a> }

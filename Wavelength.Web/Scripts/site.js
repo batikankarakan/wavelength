@@ -41,7 +41,29 @@
 
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-  window.WL = Object.assign(window.WL || {}, { api, toast, fmt, csrf, reducedMotion, canHover });
+  const segmenter = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  const graphemes = (value) => {
+    const text = String(value ?? '');
+    if (segmenter) return Array.from(segmenter.segment(text), (part) => part.segment);
+    // Preserve Unicode code points, combining marks and common emoji clusters on older browsers.
+    const parts = [];
+    for (const ch of text) {
+      const code = ch.codePointAt(0);
+      const last = parts.length - 1;
+      const regional = code >= 0x1F1E6 && code <= 0x1F1FF;
+      const previous = last >= 0 ? Array.from(parts[last]) : [];
+      const flagPair = regional && previous.length === 1 && previous[0].codePointAt(0) >= 0x1F1E6 && previous[0].codePointAt(0) <= 0x1F1FF;
+      if (last >= 0 && (/\p{Mark}/u.test(ch) || (code >= 0x1F3FB && code <= 0x1F3FF) ||
+          (code >= 0xE0020 && code <= 0xE007F) || ch === '\u200D' || parts[last].endsWith('\u200D') || flagPair))
+        parts[last] += ch;
+      else parts.push(ch);
+    }
+    return parts;
+  };
+  const initial = (value, fallback = '♪') => graphemes(String(value ?? '').trim())[0] || fallback;
+
+  window.WL = Object.assign(window.WL || {}, { api, toast, fmt, csrf, reducedMotion, canHover, graphemes, initial });
 
   // ---------- reveal on scroll ----------
   const revealAll = (root = document) => {
@@ -72,7 +94,7 @@
             const w = document.createElement('span');
             w.className = 'hop-w';
             w.setAttribute('aria-hidden', 'true');
-            [...tok].forEach((ch) => {
+            graphemes(tok).forEach((ch) => {
               const c = document.createElement('span');
               c.className = 'hop-c';
               c.textContent = ch;
